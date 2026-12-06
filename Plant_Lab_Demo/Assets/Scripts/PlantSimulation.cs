@@ -101,28 +101,66 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
     /// </summary>
     public float MaxLengthOf(Branch b) => Development.MaxLengthOf(this, b);
 
-    /// <summary>One fixed simulation step. Returns true, because thickening and bending change the shape every step.</summary>
+    /// <summary>
+    /// One fixed simulation step. Returns true if the shape may have changed (thickening and bending change it every
+    /// step), false once the plant is dead and settled (then only the sim time advances).
+    /// </summary>
     public bool Step(float dt)
     {
         SimTime += dt;//leaves keep aging and stems keep thickening even after all tips stopped
+        if (Settled) return false;
         //new tissue is only formed in the Growing phase
         if (Phase == PlantPhase.Growing)
         {
-            Development.Grow(this, Settings.growthSpeed * dt);
-            if (Development is LSystemDevelopment ls) GrowSegments(dt, ls);
-            GrowRoots(dt);
+            using (MarkerGrow.Auto())
+            {
+                Development.Grow(this, Settings.growthSpeed * dt);
+                if (Development is LSystemDevelopment ls) GrowSegments(dt, ls);
+            }
+            using (MarkerRoots.Auto()) GrowRoots(dt);
         }
         //positions and radii for the new sim time; creation order = parents before children
-        foreach (Branch b in Branches) b.UpdateGeometry(this);
-        UpdateCactusGeometry();
-        UpdateRootGeometry();
+        using (MarkerGeometry.Auto())
+        {
+            foreach (Branch b in Branches) b.UpdateGeometry(this);
+            UpdateCactusGeometry();
+            UpdateRootGeometry();
+        }
         //anything that now touches an obstacle turns/bends away, before this state is ever drawn
-        ResolveContacts(dt);
-        ResolveCactusContacts(dt);
-        Development.AfterStep(this);
+        using (MarkerContacts.Auto())
+        {
+            ResolveContacts(dt);
+            ResolveCactusContacts(dt);
+        }
+        using (MarkerAfterStep.Auto()) Development.AfterStep(this);
         UpdatePhase();
+        if (Phase == PlantPhase.Dead && EverythingWithered()) Settled = true;
         return true;
     }
+
+    /// <summary>
+    /// Dead and fully withered: nothing changes anymore (no growth, bending, contacts), so Step only advances the sim
+    /// time from here on. Saves the whole simulation cost of finished plants. Fallen organs are Unity physics, not
+    /// affected. Stems have withered completely once Dead starts; organs and cactus segments have a random delay
+    /// (witherJitter) and can rarely still be withering then, so this waits for them.
+    /// </summary>
+    public bool Settled { get; private set; }
+
+    bool EverythingWithered()
+    {
+        foreach (Leaf leaf in Leaves) if (LeafWither(leaf) < 1f) return false;
+        foreach (Flower f in Flowers) if (FlowerWither(f) < 1f) return false;
+        foreach (CactusSegment c in CactusSegments) if (SegmentWither(c) < 1f) return false;
+        return true;
+    }
+
+    //labels in Unity's Profiler (CPU module); they cost nothing in a build without the profiler
+    static readonly Unity.Profiling.ProfilerMarker MarkerGrow = new Unity.Profiling.ProfilerMarker("Sim.Grow");
+    static readonly Unity.Profiling.ProfilerMarker MarkerRoots = new Unity.Profiling.ProfilerMarker("Sim.Roots");
+    static readonly Unity.Profiling.ProfilerMarker MarkerGeometry = new Unity.Profiling.ProfilerMarker("Sim.Geometry");
+    static readonly Unity.Profiling.ProfilerMarker MarkerContacts = new Unity.Profiling.ProfilerMarker("Sim.Contacts");
+    static readonly Unity.Profiling.ProfilerMarker MarkerSelfRebuild = new Unity.Profiling.ProfilerMarker("Sim.SelfCollisionRebuild");
+    static readonly Unity.Profiling.ProfilerMarker MarkerAfterStep = new Unity.Profiling.ProfilerMarker("Sim.AfterStep");
 
     // --- phases ---
 
@@ -202,10 +240,12 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
         {
             //own stream per flower (from its branch's seed): fruit set never shifts any other random decision.
             //always the same draws, whatever the outcome
-            var r = new System.Random(unchecked(f.branch.seed * 486187739 + 4 + 7919 * f.indexOnBranch));
+            var r = new System.Random(MixSeed(unchecked(f.branch.seed * 486187739 + 4 + 7919 * f.indexOnBranch)));
             double uFruit = r.NextDouble();
             float jitter = Mathf.Abs(Gaussian(r)) * Settings.witherJitter;
             f.setsFruit = opened && uFruit < Settings.fruitSetProbability;
+            //drawn after the existing draws, so it shifts none of them (fruitSetJitter 0 = same plant as before)
+            f.fruitStart = SimTime + (float)r.NextDouble() * Settings.fruitSetJitter;
             if (!f.setsFruit) f.witherStart = Mathf.Min(f.witherStart, SimTime + jitter);//discolors and falls off
         }
     }
@@ -453,17 +493,21 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
     public float FlowerGrowth(Flower f)
     {
         //closed until the Flowering phase starts (or until the bud appears, if that's later); never opens if Flowering is skipped
-        float openStart = Mathf.Max(FloweringStartTime, f.birthTime);
+        float openStart = Mathf.Max(FloweringStartTime + FlowerOpenDelay(f), f.birthTime);
         if (SimTime <= openStart) return 0f;
         float t = Mathf.Clamp01((SimTime - openStart) / Settings.flowerOpenDuration);
         return t;
     }
 
+    /// <summary>This flower's random delay before opening (flowerOpenJitter), from its own seed.</summary>
+    float FlowerOpenDelay(Flower f) => Settings.flowerOpenJitter <= 0f ? 0f
+        : Uniform01(unchecked(f.branch.seed * 486187739 + 5 + 7919 * f.indexOnBranch)) * Settings.flowerOpenJitter;
+
     /// <summary>Fruit development of a flower: 0 = (still) a flower, 1 = ripe fruit. Always 0 for flowers that didn't set fruit.</summary>
     public float FruitProgress(Flower f)
     {
-        if (!f.setsFruit || SimTime <= FruitingStartTime) return 0f;
-        float t = Mathf.Clamp01((SimTime - FruitingStartTime) / Settings.fruitDevelopDuration);
+        if (!f.setsFruit || SimTime <= f.fruitStart) return 0f;
+        float t = Mathf.Clamp01((SimTime - f.fruitStart) / Settings.fruitDevelopDuration);
         return t;
     }
 
@@ -505,7 +549,7 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
             selfRound++;
         }
         if (Obstacles == null && !self) return;
-        if (self) Self.Rebuild(this);
+        if (self) using (MarkerSelfRebuild.Auto()) Self.Rebuild(this);
 
         bool stillTouching = false;
         //speed limits: how far each node / organ may turn in this whole step, shared by all contacts and passes
@@ -517,7 +561,8 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
         foreach (Flower f in Flowers) { f.movedThisStep = false; f.tiltUsed = 0f; }
         for (int pass = 0; pass < PlantSettings.ContactIterations; pass++)
         {
-            bool any = false;
+            bool any = false;  //something touched in this pass
+            bool moved = false;//something actually moved (an organ tilted, a branch bent or shifted): only then is another pass useful
             foreach (Branch b in Branches) b.movedThisPass = false;
 
             //branches: each segment as a capsule of its current thickness (obstacles only: stems don't avoid each other)
@@ -552,15 +597,21 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
                 if (LeafPush(leaf, out Vector3 push, out Vector3 at))
                 {
                     any = true;
+                    float used0 = leaf.tiltUsed;
                     push = TiltOrgan(ref leaf.tilt, ref leaf.tiltUsed, leaf.branch.RotAt(leaf.seg), LeafBasePos(leaf), push, at, s.leafMaxTiltDeg, organStep);
-                    leaf.movedThisStep = true;
+                    if (leaf.tiltUsed > used0) { leaf.movedThisStep = true; moved = true; }
                     if (push.sqrMagnitude > 1e-12f) PushBranch(leaf.branch, leaf.seg, at, push, nodeStep);
                 }
-                if (self && (pass == 0 ? SelfAwake(leaf, li) : leaf.selfTouching) && LeafSelfPush(leaf, out push, out at))
+                //later passes: only if it can still turn in this step (otherwise the check couldn't change anything)
+                bool checkSelf = self && (pass == 0 ? SelfAwake(leaf, li) : leaf.selfTouching && organStep - leaf.tiltUsed > 1e-5f);
+                if (checkSelf && LeafSelfPush(leaf, out push, out at))
                 {
                     any = true;
+                    //a leaf at its maximum tilt (or out of turning for this step) can't move: checking it again
+                    //in the next pass would give the same result, so it only counts as moved if it really turned
+                    float used0 = leaf.tiltUsed;
                     TiltOrgan(ref leaf.tilt, ref leaf.tiltUsed, leaf.branch.RotAt(leaf.seg), LeafBasePos(leaf), push, at, s.leafMaxTiltDeg, organStep);
-                    leaf.movedThisStep = true;
+                    if (leaf.tiltUsed > used0) { leaf.movedThisStep = true; moved = true; }
                 }
             }
             //flowers/fruits: obstacles: tilt first, the rest bends the branch;
@@ -575,8 +626,9 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
                     if (source == 0 ? !FlowerPush(f, out push, out at)
                                     : !(self && (pass == 0 ? SelfAwake(f) : f.selfTouching) && FlowerSelfPush(f, out push, out at))) continue;
                     any = true;
+                    float used0 = f.tiltUsed;
                     push = TiltOrgan(ref f.tilt, ref f.tiltUsed, FlowerBaseRotation(f), FlowerPosition(f), push, at, s.flowerMaxTiltDeg, organStep);
-                    f.movedThisStep = true;
+                    if (f.tiltUsed > used0) { f.movedThisStep = true; moved = true; }
                     if (push.sqrMagnitude <= 1e-12f) continue;
                     if (f.segment != null) PushSegment(f.segment, at, push);//the segment it sits on tilts
                     else PushBranch(f.branch, f.seg, at, push, nodeStep);
@@ -590,7 +642,10 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
             {
                 b.affectedLastPass = b.movedThisPass || (b.parent != null && b.parent.affectedLastPass);
                 if (b.affectedLastPass) b.UpdateGeometry(this);
+                moved |= b.movedThisPass;
             }
+            //still touching, but nothing could move anymore (e.g. leaves at their maximum tilt): more passes would repeat this one
+            if (!moved) break;
         }
         if (stillTouching) StopStuckOrgans(dt);
         ReleaseFreedCaps(dt);
@@ -729,7 +784,7 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
         Vector3 pos = LeafBasePos(leaf);
         Quaternion rot = LeafRotationNow(leaf);
         leaf.selfTouching = Self.Push(shape, shape.union, pos, rot, scale, pos, SelfBaseMargin * shape.boundsRadius * scale,
-                                      int.MaxValue, 0.5f * Settings.obstacleClearance, out push, out at);
+                                      int.MaxValue, 0.5f * Settings.obstacleClearance, leaf.branch, out push, out at);
         leaf.selfCheckedPos = pos; leaf.selfCheckedRot = rot; leaf.selfCheckedScale = scale;
         return leaf.selfTouching;
     }
@@ -742,7 +797,7 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
         Vector3 pos = FlowerPosition(f);
         Quaternion rot = FlowerRotation(f);
         f.selfTouching = Self.Push(shape, boxes, pos, rot, scale, pos, SelfBaseMargin * shape.boundsRadius * scale,
-                                   f.index, 0.5f * Settings.obstacleClearance, out push, out at);
+                                   f.index, 0.5f * Settings.obstacleClearance, f.segment == null ? f.branch : null, out push, out at);
         f.selfCheckedPos = pos; f.selfCheckedRot = rot; f.selfCheckedScale = scale; f.selfCheckedBoxes = boxes;
         return f.selfTouching;
     }
@@ -1013,6 +1068,24 @@ public partial class PlantSimulation//cactus segments: Cactus/PlantSimulationCac
                          $"further {what} are left out from here on. Raise {setting} or make the rules produce fewer " +
                          "(e.g. fewer steps).", Settings);
     }
+
+    /// <summary>
+    /// Scrambles a seed (all bits affect all bits). System.Random streams from seeds that differ only slightly are
+    /// correlated, e.g. a branch's spawn stream (seed + 1) and its fruit stream (seed + 4): flowers only appear where the
+    /// spawn draw was low, so their fruit draws were clustered too. Mixing the seed first makes the streams independent.
+    /// </summary>
+    public static int MixSeed(int seed)
+    {
+        unchecked
+        {
+            uint x = (uint)seed;
+            x ^= x >> 16; x *= 0x7feb352d; x ^= x >> 15; x *= 0x846ca68b; x ^= x >> 16;
+            return (int)x;
+        }
+    }
+
+    /// <summary>A uniform random number 0..1 from a seed (one draw, no stream needed).</summary>
+    public static float Uniform01(int seed) => (uint)MixSeed(seed) / 4294967296f;
 
     /// <summary>Seed for the n-th child of a branch: deterministic, but different for every child.</summary>
     static int DeriveSeed(int parentSeed, int childIndex)

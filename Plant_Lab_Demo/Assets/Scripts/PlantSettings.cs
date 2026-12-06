@@ -20,7 +20,7 @@ public enum DevelopmentMode
 /// - Several assets = several presets (e.g. one per experimental condition), versioned in Git.
 /// Create one via: Project window -> right-click -> Create -> Plant -> Plant Settings.
 /// </summary>
-[CreateAssetMenu(fileName = "PlantSettings", menuName = "Plant/Plant Settings")]
+[CreateAssetMenu(fileName = "PlantSettings", menuName = "Plant Lab/Plants/Plant Settings")]
 public class PlantSettings : ScriptableObject
 {
     /// <summary>
@@ -235,6 +235,10 @@ public class PlantSettings : ScriptableObject
     [Tooltip("Sim seconds from closed bud to fully open, counted from the start of the Flowering phase " +
              "(or from the bud's appearance, if that's later).")]
     [Range(1f, 30f)] public float flowerOpenDuration = 8f;
+    [Tooltip("Random delay per flower (sim seconds, evenly spread from 0 to this) before it starts opening, so the flowers " +
+             "don't all open in step at the start of the Flowering phase. 0 = all start together. Keep delay + " +
+             "flowerOpenDuration below floweringDuration if every flower should be open when Fruiting starts.")]
+    [NoRandomize][Range(0f, 30f)] public float flowerOpenJitter = 0f;
     [Tooltip("Full size of a flower (size multiplier passed to FlowerMorph, on top of the prefab's own scale).")]
     [Length][Range(0.05f, 1f)] public float maxFlowerSize = 0.5f;
     [Tooltip("Random size variation per flower (relative std: 0.1 = typically +-10%).")]
@@ -246,6 +250,10 @@ public class PlantSettings : ScriptableObject
     [Range(0f, 1f)] public float fruitSetProbability = 0.25f;
     [Tooltip("Sim seconds from the start of Fruiting until a fruit is ripe. If shorter than the phase, ripe fruits wait on the plant.")]
     [Range(1f, 60f)] public float fruitDevelopDuration = 6f;
+    [Tooltip("Random delay per fruit (sim seconds, evenly spread from 0 to this) before it starts developing, so fruits " +
+             "don't all grow in step. 0 = all start together. Keep delay + fruitDevelopDuration below fruitingDuration " +
+             "if every fruit should be ripe when Withering starts.")]
+    [NoRandomize][Range(0f, 30f)] public float fruitSetJitter = 0f;
 
     [Header("Limits (safety: nothing more of that kind appears once reached)")]
     [Tooltip("At most this many branches (main stem included), and at most this many cactus segments. Counts multiply with every branching level.")]

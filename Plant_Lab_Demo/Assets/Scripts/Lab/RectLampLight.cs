@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 ///     cookie are chosen so the lit rectangle has the beam's size at landingDistance (default: the beam's end). The spot's
 ///     inner angle is set to its outer angle, so only the cookie shapes the edges. Color and intensity: on the Light.
 ///   - Beam: a mesh from the full opening (openingSize) to beamLength, widening by spreadDeg on each side, drawn with
-///     an additive material (BotanicLab/LightBeam). Light in the air is otherwise invisible in URP.
+///     an additive material (Plant Lab/LightBeam). Light in the air is otherwise invisible in URP.
 /// The light itself starts from one point (URP has no real-time rectangular lights), so very close to the lamp the
 /// lit area is smaller than the opening; from about the beam's end on, light and beam agree.
 /// Sizes are in meters (the lamp's scale doesn't matter). Updates live in the editor.
@@ -35,7 +35,7 @@ public class RectLampLight : MonoBehaviour
 
     [Header("Visible beam")]
     public bool showBeam = true;
-    [Tooltip("Material for the beam (shader BotanicLab/LightBeam: color, intensity, edge softness, length fade). " +
+    [Tooltip("Material for the beam (shader Plant Lab/LightBeam: color, intensity, edge softness, length fade). " +
              "Created in Assets/Materials if empty (editor).")]
     public Material beamMaterial;
 
@@ -218,7 +218,7 @@ public class RectLampLight : MonoBehaviour
         const string path = "Assets/Materials/LightBeam.mat";
         var existing = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(path);
         if (existing != null) return existing;
-        Shader shader = Shader.Find("BotanicLab/LightBeam");
+        Shader shader = Shader.Find("Plant Lab/LightBeam");
         if (shader == null) return null;
         var m = new Material(shader) { name = "LightBeam" };
         UnityEditor.AssetDatabase.CreateAsset(m, path);

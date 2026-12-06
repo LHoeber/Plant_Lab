@@ -33,5 +33,6 @@ public class Flower
     public float rollDeg;       //random rotation around the flower's own axis, so flowers don't all line up
     public int variant;         //index into PlantSettings.flowerPrefabs (-1 if there are none)
     public bool setsFruit;      //decided at the start of the Fruiting phase: develops into a fruit (otherwise it withers then)
+    public float fruitStart = float.PositiveInfinity; //sim time this fruit starts developing (Fruiting start + its random delay)
     public float witherStart = float.PositiveInfinity; //sim time withering reaches this flower (Fruiting start if no fruit, else Withering)
 }

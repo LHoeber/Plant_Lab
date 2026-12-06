@@ -2,13 +2,13 @@ using UnityEngine;
 
 /// <summary>
 /// One kind of bug for a BugSwarm (fly, beetle, butterfly, ...): its model and how it flies.
-/// Create: Assets > Create > Plant Lab > Bug Type.
+/// Create: Assets > Create > Plant Lab > Effects > Bug Type.
 ///
 /// The prefab's head must point along +Z of the prefab root (otherwise correct it with modelRotation). The wing
-/// material uses the shader "BotanicLab/BugWing": it flaps every vertex of that material around the forward axis
+/// material uses the shader "Plant Lab/BugWing": it flaps every vertex of that material around the forward axis
 /// through the model's origin (left and right side mirrored), using the flap values below.
 /// </summary>
-[CreateAssetMenu(menuName = "Plant Lab/Bug Type", fileName = "BugType")]
+[CreateAssetMenu(menuName = "Plant Lab/Effects/Bug Type", fileName = "BugType")]
 public class BugType : ScriptableObject
 {
     [Header("Model")]

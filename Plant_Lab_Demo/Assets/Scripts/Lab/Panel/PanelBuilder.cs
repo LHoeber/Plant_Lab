@@ -17,7 +17,7 @@ public class PanelBuilder : MonoBehaviour
     public PanelConfig config;
     public PanelLayout layout;
 
-    [Header("Materials (assigned by Botanic Lab > Build Trial Panel)")]
+    [Header("Materials (assigned by Plant Lab > Build Trial Panel)")]
     public Material casingMaterial;
     [Tooltip("Effect buttons (red, with emission for the 'on' glow).")]
     public Material effectButtonMaterial;
@@ -25,7 +25,7 @@ public class PanelBuilder : MonoBehaviour
     public Material controlMaterial;
     [Tooltip("Dark parts: sockets, screen bezel, LED and timer backgrounds.")]
     public Material darkMaterial;
-    [Tooltip("Unlit, transparent (BotanicLab/PanelUnlit): LEDs, labels, timer fill, shutter glass.")]
+    [Tooltip("Unlit, transparent (Plant Lab/PanelUnlit): LEDs, labels, timer fill, shutter glass.")]
     public Material unlitMaterial;
 
     [Header("Optional parts (fitted into the place of the simple block)")]
@@ -357,7 +357,7 @@ public class PanelBuilder : MonoBehaviour
         if (arrowTexture == null) arrowTexture = PixelFont.Triangle(32);
         if (unlitMaterial == null)
         {
-            var sh = Shader.Find("BotanicLab/PanelUnlit");
+            var sh = Shader.Find("Plant Lab/PanelUnlit");
             if (sh != null) { unlitMaterial = new Material(sh) { name = "PanelUnlit (runtime)" }; owned.Add(unlitMaterial); }
         }
     }

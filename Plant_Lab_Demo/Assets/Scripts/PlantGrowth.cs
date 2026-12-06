@@ -82,8 +82,8 @@ public class PlantGrowth : MonoBehaviour// inheritance makes this class a compon
     {
         if (sim == null) return;
         sim.LightTarget = lightSource != null ? transform.InverseTransformPoint(lightSource.position) : (Vector3?)null;
-        if (sim.Step(PlantSettings.DeltaT)) meshDirty = true;
-        visuals.DetachWithered(sim);
+        using (MarkerStep.Auto()) if (sim.Step(PlantSettings.DeltaT)) meshDirty = true;
+        using (MarkerDetach.Auto()) visuals.DetachWithered(sim);
     }
 
     /// <summary>
@@ -93,11 +93,19 @@ public class PlantGrowth : MonoBehaviour// inheritance makes this class a compon
     public void RefreshVisuals(bool exact = false)
     {
         if (sim == null) return;
-        if (meshDirty || exact) { visuals.RebuildMesh(sim); meshDirty = false; }
-        visuals.UpdateLeaves(sim, exact);
-        visuals.UpdateFlowers(sim, exact);
-        visuals.UpdateCactus(sim, exact);
+        if (meshDirty || exact) using (MarkerMesh.Auto()) { visuals.RebuildMesh(sim); meshDirty = false; }
+        using (MarkerLeaves.Auto()) visuals.UpdateLeaves(sim, exact);
+        using (MarkerFlowers.Auto()) visuals.UpdateFlowers(sim, exact);
+        using (MarkerCactus.Auto()) visuals.UpdateCactus(sim, exact);
     }
+
+    //labels in Unity's Profiler (CPU module); they cost nothing in a build without the profiler
+    static readonly Unity.Profiling.ProfilerMarker MarkerStep = new Unity.Profiling.ProfilerMarker("Plant.SimStep");
+    static readonly Unity.Profiling.ProfilerMarker MarkerDetach = new Unity.Profiling.ProfilerMarker("Plant.DetachWithered");
+    static readonly Unity.Profiling.ProfilerMarker MarkerMesh = new Unity.Profiling.ProfilerMarker("Plant.RebuildMesh");
+    static readonly Unity.Profiling.ProfilerMarker MarkerLeaves = new Unity.Profiling.ProfilerMarker("Plant.UpdateLeaves");
+    static readonly Unity.Profiling.ProfilerMarker MarkerFlowers = new Unity.Profiling.ProfilerMarker("Plant.UpdateFlowers");
+    static readonly Unity.Profiling.ProfilerMarker MarkerCactus = new Unity.Profiling.ProfilerMarker("Plant.UpdateCactus");
 
     /// <summary>Simulation steps per tick for this plant (its simSpeed decides how much plant time a tick is).</summary>
     public int StepsPerTick(float tickLength) => Mathf.Max(1, Mathf.RoundToInt(tickLength * simSpeed / PlantSettings.DeltaT));

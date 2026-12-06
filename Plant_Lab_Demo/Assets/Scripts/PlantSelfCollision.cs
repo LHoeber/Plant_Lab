@@ -21,6 +21,7 @@ public class PlantSelfCollision
     readonly List<Vector3> segHalf = new List<Vector3>();
     readonly List<Vector3> segA = new List<Vector3>(), segB = new List<Vector3>();
     readonly List<float> segRadius = new List<float>();
+    readonly List<Branch> segBranch = new List<Branch>();//which branch each stem piece belongs to
 
     //flowers of this step: their current boxes, pose and size
     readonly List<int> flowerIndex = new List<int>();
@@ -41,7 +42,7 @@ public class PlantSelfCollision
     {
         Recycle(segGrid);
         Recycle(flowerGrid);
-        segCenter.Clear(); segRot.Clear(); segHalf.Clear(); segA.Clear(); segB.Clear(); segRadius.Clear();
+        segBranch.Clear(); segCenter.Clear(); segRot.Clear(); segHalf.Clear(); segA.Clear(); segB.Clear(); segRadius.Clear();
         foreach (Branch b in sim.Branches)
             for (int k = 0; k < b.SegmentCount; k++)
             {
@@ -51,7 +52,7 @@ public class PlantSelfCollision
                 float len = d.magnitude;
                 if (r < 1e-4f || len < 1e-6f) continue;
                 int id = segCenter.Count;
-                segA.Add(a); segB.Add(c); segRadius.Add(r);
+                segA.Add(a); segB.Add(c); segRadius.Add(r); segBranch.Add(b);
                 segCenter.Add((a + c) * 0.5f);
                 segRot.Add(Quaternion.LookRotation(d / len, Mathf.Abs(d.y) < 0.99f * len ? Vector3.up : Vector3.right));
                 segHalf.Add(new Vector3(r, r, 0.5f * len));
@@ -81,13 +82,14 @@ public class PlantSelfCollision
     /// <summary>
     /// How far an organ (shape `shape`, boxes `boxes`, at pos/rot/scale) reaches into the plant's own stems and flowers,
     /// as the combined shortest way out (push) and the average contact point (at). Stems within `baseMargin` of the
-    /// organ's base (the one it grows on) are ignored. Flowers are only obstacles if their index is below flowersBefore
+    /// organ's base (the one it grows on) are ignored, and so is the parent of `carrier` (the organ's branch) around the
+    /// point where `carrier` branches off (null = no such exception). Flowers are only obstacles if their index is below flowersBefore
     /// (leaves: all flowers; a flower: the ones that appeared before it).
     /// Three stages, each only for what passed the one before: grid cubes around the organ, then one box around the
     /// whole organ, then its detailed boxes.
     /// </summary>
     public bool Push(OrganCompound shape, OrganBox[] boxes, Vector3 pos, Quaternion rot, float scale, Vector3 basePos,
-                     float baseMargin, int flowersBefore, float gap, out Vector3 push, out Vector3 at)
+                     float baseMargin, int flowersBefore, float gap, Branch carrier, out Vector3 push, out Vector3 at)
     {
         push = at = Vector3.zero;
         if (shape == null || boxes == null || scale < 1e-4f) return false;
@@ -98,6 +100,11 @@ public class PlantSelfCollision
         int n = 0;
         stamp++;
         Vector3 lo = sphereCenter - Vector3.one * (sphereRadius + gap), hi = sphereCenter + Vector3.one * (sphereRadius + gap);
+        //branching point of the organ's branch on its parent, and how far around it the parent stem is ignored:
+        //the organ's own reach (its size), so only organs close to the branching point are affected
+        bool junctionSet = carrier != null && carrier.parent != null && carrier.nodes.Count > 0;
+        Vector3 junction = junctionSet ? carrier.nodes[0] : Vector3.zero;
+        float junctionReach = JunctionReachFactor * sphereRadius + gap;
 
         //stems
         Candidates(segGrid, lo, hi, found);
@@ -110,6 +117,10 @@ public class PlantSelfCollision
             if ((onSeg - sphereCenter).sqrMagnitude > Sq(sphereRadius + r + gap)) continue;//not even near
             //the stem the organ grows on (it touches the organ's base): ignore
             if ((ClosestOnSegment(segA[s], segB[s], basePos) - basePos).sqrMagnitude < Sq(r + baseMargin)) continue;
+            //the stem the organ's branch grows out of, around the branching point: an organ sitting there rests against
+            //it like on a real plant (otherwise it got stuck there for good and kept shrinking)
+            if (junctionSet && segBranch[s] == carrier.parent &&
+                (ClosestOnSegment(segA[s], segB[s], junction) - junction).sqrMagnitude < Sq(r + junctionReach)) continue;
             if (!ObbPenetration(hullCenter, rot, hullHalf, segCenter[s], segRot[s], segHalf[s], out _)) continue;//whole organ clear
             foreach (OrganBox box in boxes)
             {
@@ -134,6 +145,10 @@ public class PlantSelfCollision
             {
                 Vector3 oc = flowerPos[f] + flowerRot[f] * (other.center * fs);
                 Vector3 oh = other.half * fs;
+                //this box of the other flower doesn't reach the box around the whole organ (which encloses all of the
+                //organ's boxes, gap included): none of them can touch it, so the box-by-box test is skipped.
+                //Pure shortcut: the result is exactly the same
+                if (!ObbPenetration(hullCenter, rot, hullHalf, oc, flowerRot[f], oh, out _)) continue;
                 foreach (OrganBox box in boxes)
                 {
                     Vector3 c = pos + rot * (box.center * scale);
@@ -146,6 +161,9 @@ public class PlantSelfCollision
         at /= n;
         return true;
     }
+
+    /// <summary>Parent stem ignored within this many organ radii (bounding sphere) of the branching point.</summary>
+    const float JunctionReachFactor = 2f;
 
     /// <summary>
     /// Adds a box's way out to the combined push without counting the same direction twice
@@ -212,7 +230,7 @@ public class PlantSelfCollision
         return a + ab * Mathf.Clamp01(t);
     }
 
-    static readonly Vector3[] axes = new Vector3[15], aa = new Vector3[3], bb = new Vector3[3];
+    static readonly Vector3[] aa = new Vector3[3], bb = new Vector3[3];
 
     /// <summary>
     /// Do two rotated boxes overlap? If so, the shortest move of box A that separates them (separating axis test:
@@ -221,31 +239,47 @@ public class PlantSelfCollision
     public static bool ObbPenetration(Vector3 ca, Quaternion ra, Vector3 ha, Vector3 cb, Quaternion rb, Vector3 hb, out Vector3 push)
     {
         push = Vector3.zero;
+        Vector3 d = cb - ca;
+        //quick exit: boxes whose bounding spheres (half diagonals) don't touch can't overlap. Most pairs end here
+        float reach = ha.magnitude + hb.magnitude;
+        if (d.sqrMagnitude >= reach * reach) return false;
         Vector3 a0 = ra * Vector3.right, a1 = ra * Vector3.up, a2 = ra * Vector3.forward;
         Vector3 b0 = rb * Vector3.right, b1 = rb * Vector3.up, b2 = rb * Vector3.forward;
-        axes[0] = a0; axes[1] = a1; axes[2] = a2; axes[3] = b0; axes[4] = b1; axes[5] = b2;
-        int n = 6;
+        float best = float.PositiveInfinity;
+        Vector3 bestAxis = Vector3.zero;
+        //the 6 face axes first; the 9 edge-pair axes (cross products) are only computed if none of these separates
+        //(same axes in the same order as before, so the same result)
+        if (!SeparatedOn(a0, ha, hb, a0, a1, a2, b0, b1, b2, d, ref best, ref bestAxis)) return false;
+        if (!SeparatedOn(a1, ha, hb, a0, a1, a2, b0, b1, b2, d, ref best, ref bestAxis)) return false;
+        if (!SeparatedOn(a2, ha, hb, a0, a1, a2, b0, b1, b2, d, ref best, ref bestAxis)) return false;
+        if (!SeparatedOn(b0, ha, hb, a0, a1, a2, b0, b1, b2, d, ref best, ref bestAxis)) return false;
+        if (!SeparatedOn(b1, ha, hb, a0, a1, a2, b0, b1, b2, d, ref best, ref bestAxis)) return false;
+        if (!SeparatedOn(b2, ha, hb, a0, a1, a2, b0, b1, b2, d, ref best, ref bestAxis)) return false;
         aa[0] = a0; aa[1] = a1; aa[2] = a2; bb[0] = b0; bb[1] = b1; bb[2] = b2;
         for (int i = 0; i < 3; i++)
             for (int j = 0; j < 3; j++)
             {
                 Vector3 c = Vector3.Cross(aa[i], bb[j]);
-                if (c.sqrMagnitude > 1e-6f) axes[n++] = c.normalized;//parallel edges give no new axis
+                if (c.sqrMagnitude <= 1e-6f) continue;//parallel edges give no new axis
+                if (!SeparatedOn(c.normalized, ha, hb, a0, a1, a2, b0, b1, b2, d, ref best, ref bestAxis)) return false;
             }
-        Vector3 d = cb - ca;
-        float best = float.PositiveInfinity;
-        Vector3 bestAxis = Vector3.zero;
-        for (int k = 0; k < n; k++)
-        {
-            Vector3 L = axes[k];
-            float pa = ha.x * Mathf.Abs(Vector3.Dot(a0, L)) + ha.y * Mathf.Abs(Vector3.Dot(a1, L)) + ha.z * Mathf.Abs(Vector3.Dot(a2, L));
-            float pb = hb.x * Mathf.Abs(Vector3.Dot(b0, L)) + hb.y * Mathf.Abs(Vector3.Dot(b1, L)) + hb.z * Mathf.Abs(Vector3.Dot(b2, L));
-            float dist = Vector3.Dot(d, L);
-            float overlap = pa + pb - Mathf.Abs(dist);
-            if (overlap <= 0f) return false;//this axis separates them
-            if (overlap < best) { best = overlap; bestAxis = dist > 0f ? -L : L; }//away from B
-        }
         push = bestAxis * best;
+        return true;
+    }
+
+    /// <summary>
+    /// One separating-axis test: false if axis L separates the boxes; otherwise keeps the smallest overlap so far
+    /// (as the way out, pointing away from B).
+    /// </summary>
+    static bool SeparatedOn(Vector3 L, Vector3 ha, Vector3 hb, Vector3 a0, Vector3 a1, Vector3 a2,
+                            Vector3 b0, Vector3 b1, Vector3 b2, Vector3 d, ref float best, ref Vector3 bestAxis)
+    {
+        float pa = ha.x * Mathf.Abs(Vector3.Dot(a0, L)) + ha.y * Mathf.Abs(Vector3.Dot(a1, L)) + ha.z * Mathf.Abs(Vector3.Dot(a2, L));
+        float pb = hb.x * Mathf.Abs(Vector3.Dot(b0, L)) + hb.y * Mathf.Abs(Vector3.Dot(b1, L)) + hb.z * Mathf.Abs(Vector3.Dot(b2, L));
+        float dist = Vector3.Dot(d, L);
+        float overlap = pa + pb - Mathf.Abs(dist);
+        if (overlap <= 0f) return false;//this axis separates them
+        if (overlap < best) { best = overlap; bestAxis = dist > 0f ? -L : L; }
         return true;
     }
 }

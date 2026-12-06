@@ -5,7 +5,7 @@
 // _LabTime is set by the swarm from the trial's tick time (not Unity's _Time), so the wings are in exactly the same
 // position at the same tick in every run. Axes, flap values and phase come per bug from BugSwarm (property block);
 // the material values are only defaults.
-Shader "BotanicLab/BugWing"
+Shader "Plant Lab/BugWing"
 {
     Properties
     {

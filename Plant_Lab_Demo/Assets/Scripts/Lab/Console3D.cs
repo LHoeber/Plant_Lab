@@ -13,7 +13,7 @@ public class Console3D : MonoBehaviour
     public ObservationCamera observationCamera;
     [Tooltip("The camera showing the console to the participant.")]
     public Camera consoleCamera;
-    [Tooltip("Material with the BotanicLab/ConsoleScreen shader (a copy is used at runtime).")]
+    [Tooltip("Material with the Plant Lab/ConsoleScreen shader (a copy is used at runtime).")]
     public Material screenMaterial;
 
     [Header("Framing")]

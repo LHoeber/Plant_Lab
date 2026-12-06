@@ -4,9 +4,9 @@ using UnityEngine;
 /// Where things sit on the control panel's face, in meters: x to the right, y up, origin = center of the panel face.
 /// Each group is fitted into its rectangle (e.g. any number of effect buttons into Buttons, any number of trials into
 /// History). An asset, so changes made while playing are kept.
-/// Create via: Project window -> right-click -> Create -> Botanic Lab -> Panel Layout.
+/// Create via: Project window -> right-click -> Create -> Plant Lab -> Panel -> Panel Layout.
 /// </summary>
-[CreateAssetMenu(fileName = "PanelLayout", menuName = "Botanic Lab/Panel Layout")]
+[CreateAssetMenu(fileName = "PanelLayout", menuName = "Plant Lab/Panel/Panel Layout")]
 public class PanelLayout : ScriptableObject
 {
     [Tooltip("Size of the panel face (width, height); the console camera frames this.")]

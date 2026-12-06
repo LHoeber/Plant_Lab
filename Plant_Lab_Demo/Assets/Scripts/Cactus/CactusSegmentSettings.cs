@@ -4,9 +4,9 @@ using UnityEngine;
 /// <summary>
 /// One cactus segment type as an asset: its shape (CactusShape), its look (material, mesh resolution) and its tufts.
 /// Used by S(s) in L-system rules (preview and plant), and shown/tuned alone by CactusSegmentPreview.
-/// Create: Assets > Create > Botanic Lab > Cactus Segment, or "Save as segment asset" in CactusSegmentPreview's menu (⋮).
+/// Create: Assets > Create > Plant Lab > Plants > Cactus Segment, or "Save as segment asset" in CactusSegmentPreview's menu (⋮).
 /// </summary>
-[CreateAssetMenu(fileName = "CactusSegment", menuName = "Botanic Lab/Cactus Segment")]
+[CreateAssetMenu(fileName = "CactusSegment", menuName = "Plant Lab/Plants/Cactus Segment")]
 public class CactusSegmentSettings : ScriptableObject
 {
     //field names match CactusSegmentPreview's own fields, so values can be copied between them as they are

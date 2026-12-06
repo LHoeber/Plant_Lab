@@ -1,7 +1,7 @@
 // Fake visible light beam (RectLampLight): additive, two-sided, no depth writes. Brightest where the beam's surface
 // faces the camera (its outline fades out, so it looks like a volume, not a box), fading out along its length
 // (uv.y: 0 at the lamp, 1 at the end).
-Shader "BotanicLab/LightBeam"
+Shader "Plant Lab/LightBeam"
 {
     Properties
     {

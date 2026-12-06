@@ -3,9 +3,9 @@ using UnityEngine;
 /// <summary>
 /// One experimental condition of the control panel: how many effect buttons, how many trials, how many buttons may be
 /// on at once, how long a trial runs. The panel (buttons, LED grid) is built from this at Play start.
-/// Create via: Project window -> right-click -> Create -> Botanic Lab -> Panel Config.
+/// Create via: Project window -> right-click -> Create -> Plant Lab -> Panel -> Panel Config.
 /// </summary>
-[CreateAssetMenu(fileName = "PanelConfig", menuName = "Botanic Lab/Panel Config")]
+[CreateAssetMenu(fileName = "PanelConfig", menuName = "Plant Lab/Panel/Panel Config")]
 public class PanelConfig : ScriptableObject
 {
     [Tooltip("Number of effect buttons (numbered 1, 2, ... on the panel and in the LED grid).")]

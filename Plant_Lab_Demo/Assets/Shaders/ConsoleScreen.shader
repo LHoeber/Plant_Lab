@@ -2,7 +2,7 @@
 //   1 = camera feed: the observation, unlit (like a real display, independent of the console's lighting)
 //   0 = between trials: black with animated static and a slowly rolling bright band, and the screen texts (_UITex)
 // The static overlay (vignette, glare, scanlines) lies on top of both. Two-sided, so the mesh's facing doesn't matter.
-Shader "BotanicLab/ConsoleScreen"
+Shader "Plant Lab/ConsoleScreen"
 {
     Properties
     {

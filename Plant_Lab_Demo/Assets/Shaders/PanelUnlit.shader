@@ -1,6 +1,6 @@
 // Unlit, transparent, two-sided: LEDs, labels, the timer fill and the shutter glass on the control panel.
 // Color per object via a MaterialPropertyBlock (_Color), shape via _MainTex's alpha.
-Shader "BotanicLab/PanelUnlit"
+Shader "Plant Lab/PanelUnlit"
 {
     Properties
     {

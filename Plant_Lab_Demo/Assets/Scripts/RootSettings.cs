@@ -5,9 +5,9 @@ using UnityEngine;
 /// Roots are branches (same growth, segments and tube mesh as the shoot) that grow only in the Growing phase,
 /// stay rigid (no bending), and are steered by gravity instead of light: in substrate (SoilVolume) they turn down
 /// gradually, in open air they fall almost straight down. Container walls: they slide along them like shoot tips do.
-/// Create: Assets > Create > Botanic Lab > Root Settings.
+/// Create: Assets > Create > Plant Lab > Plants > Root Settings.
 /// </summary>
-[CreateAssetMenu(fileName = "RootSettings", menuName = "Botanic Lab/Root Settings")]
+[CreateAssetMenu(fileName = "RootSettings", menuName = "Plant Lab/Plants/Root Settings")]
 public class RootSettings : ScriptableObject
 {
     [Header("Main roots (start at the plant base)")]

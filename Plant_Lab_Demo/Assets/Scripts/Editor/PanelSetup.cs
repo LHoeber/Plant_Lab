@@ -7,7 +7,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering.Universal;
 
 /// <summary>
-/// Menu "Botanic Lab > Build Trial Panel": sets up the trial workflow in the open scene.
+/// Menu "Plant Lab > Build Trial Panel": sets up the trial workflow in the open scene.
 ///   - "TrialPanel" (far below the terrarium, on the "Console" layer): PanelBuilder (builds the panel at Play start from
 ///     a PanelConfig and a PanelLayout asset), Console3D (screen, lighting, console camera framing), TickClock,
 ///     TrialController (the workflow)
@@ -25,14 +25,14 @@ public static class PanelSetup
     const string ConfigPath = "Assets/Settings/Panel/PanelConfig_Default.asset";
     const string LayoutPath = "Assets/Settings/Panel/PanelLayout_Default.asset";
 
-    [MenuItem("Botanic Lab/Build Trial Panel")]
+    [MenuItem("Plant Lab/Build Trial Panel")]
     static void Build()
     {
         var existing = Object.FindAnyObjectByType<TrialController>();
-        if (existing != null && !EditorUtility.DisplayDialog("Botanic Lab",
+        if (existing != null && !EditorUtility.DisplayDialog("Plant Lab",
                 "This scene already has a trial panel. Replace it with a fresh one?", "Replace", "Cancel")) return;
         int layer = EnsureLayer(LayerName);
-        if (layer < 0) { EditorUtility.DisplayDialog("Botanic Lab", "No free layer for 'Console'.", "OK"); return; }
+        if (layer < 0) { EditorUtility.DisplayDialog("Plant Lab", "No free layer for 'Console'.", "OK"); return; }
 
         Undo.SetCurrentGroupName("Build Trial Panel");
         int undoGroup = Undo.GetCurrentGroup();
@@ -148,7 +148,7 @@ public static class PanelSetup
         Undo.CollapseUndoOperations(undoGroup);
         EditorSceneManager.MarkSceneDirty(panelGo.scene);
         Selection.activeGameObject = panelGo;
-        Debug.Log("Botanic Lab: trial panel set up. Press Play. Buttons and trials: " + ConfigPath + ", positions: " + LayoutPath);
+        Debug.Log("Plant Lab: trial panel set up. Press Play. Buttons and trials: " + ConfigPath + ", positions: " + LayoutPath);
     }
 
     static T LoadOrCreate<T>(string path) where T : ScriptableObject
@@ -187,7 +187,7 @@ public static class PanelSetup
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (mat != null) return mat;
         Directory.CreateDirectory(MaterialFolder);
-        mat = new Material(Shader.Find("BotanicLab/PanelUnlit"));
+        mat = new Material(Shader.Find("Plant Lab/PanelUnlit"));
         AssetDatabase.CreateAsset(mat, path);
         return mat;
     }
@@ -195,7 +195,7 @@ public static class PanelSetup
     static Material CreateScreenMaterial()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(ScreenMaterialPath));
-        var mat = new Material(Shader.Find("BotanicLab/ConsoleScreen"));
+        var mat = new Material(Shader.Find("Plant Lab/ConsoleScreen"));
         AssetDatabase.CreateAsset(mat, ScreenMaterialPath);
         return mat;
     }

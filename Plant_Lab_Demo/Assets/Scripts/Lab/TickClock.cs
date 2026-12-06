@@ -158,12 +158,16 @@ public class TickClock : MonoBehaviour
                 int want = stepsPerTick[i] * k / physicsStepsPerTick;//integer: the steps are distributed exactly
                 while (stepsDone[i] < want) { plants[i].StepOnce(); stepsDone[i]++; }
             }
-            Substepped?.Invoke(physicsDt);
-            Physics.Simulate(physicsDt);
+            using (MarkerEffects.Auto()) Substepped?.Invoke(physicsDt);
+            using (MarkerPhysics.Auto()) Physics.Simulate(physicsDt);
             substepsDone = k;
             if (budget && watch.Elapsed.TotalMilliseconds > frameBudgetMs) break;
         }
     }
 
     void OnDisable() => EndTrial();
+
+    //labels in Unity's Profiler (CPU module)
+    static readonly Unity.Profiling.ProfilerMarker MarkerEffects = new Unity.Profiling.ProfilerMarker("Tick.Effects");
+    static readonly Unity.Profiling.ProfilerMarker MarkerPhysics = new Unity.Profiling.ProfilerMarker("Tick.Physics");
 }
