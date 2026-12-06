@@ -112,10 +112,12 @@ MonoBehaviour:
   flowerDelay: 5
   budGrowDuration: 3
   flowerOpenDuration: 8
+  flowerOpenJitter: 0
   maxFlowerSize: 0.8
   flowerSizeNoise: 0.15
-  fruitSetProbability: 0.5
+  fruitSetProbability: 0.3
   fruitDevelopDuration: 6
+  fruitSetJitter: 0
   maxBranches: 300
   maxLeaves: 1500
   maxFlowers: 200

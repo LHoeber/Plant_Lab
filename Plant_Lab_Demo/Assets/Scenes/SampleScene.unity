@@ -4287,6 +4287,7 @@ MonoBehaviour:
   vent: {fileID: 0}
   areaSize: {x: 1, y: 1, z: 1}
   types:
+  - {fileID: 11400000, guid: 4c2bc288551b048ec8493a2419bcdd1a, type: 2}
   - {fileID: 11400000, guid: 6734a1ae753274982b706fcf7c8cc25b, type: 2}
   typeMode: 0
   blockSize: 5
