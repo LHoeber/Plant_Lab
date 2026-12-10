@@ -33,6 +33,9 @@ public class FlowerMorph : MonoBehaviour
         public Material material;
         [Tooltip("Blend shape that drives the color, exactly as in Blender (e.g. 'fruit').")]
         public string shapeName = "fruit";
+        [Tooltip("Color property of the material's shader that is set. Empty = _BaseColor. A second link on the same " +
+                 "material with another property (e.g. _TipColor of the FruitGradient shader) drives a second color.")]
+        public string property = "";
         public Color colorAtZero = Color.green;
         public Color colorAtFull = new Color(0.9f, 0.58f, 0f);
     }
@@ -274,11 +277,17 @@ public class FlowerMorph : MonoBehaviour
             for (int i = 0; i < mats.Length; i++)
             {
                 Color c = freshColors[r][i];
-                foreach (ColorLink link in colorLinks)
-                    if (link.material != null && link.material == mats[i])
-                        c = Color.Lerp(link.colorAtZero, link.colorAtFull, StateWeight(link.shapeName));
-                if (witherSettings != null) c = witherSettings.WitherColor(c, wither);
                 block.Clear();
+                foreach (ColorLink link in colorLinks)
+                {
+                    if (link.material == null || link.material != mats[i]) continue;
+                    Color lc = Color.Lerp(link.colorAtZero, link.colorAtFull, StateWeight(link.shapeName));
+                    if (string.IsNullOrEmpty(link.property) || link.property == "_BaseColor") { c = lc; continue; }
+                    //any other color property: set directly, withering applies to it as well
+                    if (witherSettings != null) lc = witherSettings.WitherColor(lc, wither);
+                    block.SetColor(link.property, lc);
+                }
+                if (witherSettings != null) c = witherSettings.WitherColor(c, wither);
                 block.SetColor(BaseColorId, c);
                 renderers[r].SetPropertyBlock(block, i);//per material slot
             }
